@@ -104,7 +104,7 @@ details summary{cursor:pointer}dialog details{margin-top:16px}dialog summary{min
 <script>
 "use strict";
 const APP=window.TDApp;
-const VER=10,VNAME="1.9";
+const VER=11,VNAME="2.0";
 const $=id=>document.getElementById(id);
 const AI={
  claude:{n:"Claude",pre:"anthropic/",def:"anthropic/claude-sonnet-5.6",g:"đội trưởng: chia việc, tổng hợp, sửa lỗi"},
@@ -112,13 +112,13 @@ const AI={
  gemini:{n:"Gemini",pre:"google/gemini",def:"google/gemini-helium",g:"đọc ảnh và bản vẽ, đối chiếu kích thước, tài liệu dài"},
  dola:{n:"Dola",pre:"bytedance-seed/",def:"bytedance-seed/seed-2.0-lite",g:"phương án thay thế, tìm trường hợp bị bỏ sót, soát thực tế thi công"},
  glm:{n:"GLM",pre:"z-ai/",def:"z-ai/glm-5.3:free",free:1,g:"suy luận từng bước, tính toán, kiểm tra logic"},
- nemo:{n:"Nemotron",pre:"nvidia/",def:"nvidia/nemotron-3-ultra-550b-a55b:free",free:1,g:"phản biện, tìm lỗ hổng, giả định sai và rủi ro"},
+ nemo:{n:"Nemotron",pre:"nvidia/",def:"nvidia/nemotron-3.5-super-vl:free",free:1,g:"phản biện, tìm lỗ hổng, giả định sai và rủi ro"},
  inte:{n:"Intellect",pre:"prime-intellect/",def:"prime-intellect/intellect-4:free",free:1,g:"góc nhìn thực tế, phương án khác và trường hợp bị bỏ sót"}};
 const URL0="https://openrouter.ai/api/v1";
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 let cfg=Object.assign({cap:1,rnd:3,rem:!!APP,m:{},on:{claude:false,chatgpt:false,gemini:true,dola:false},ks:{},free:true},load("tdai_cfg2",{}));
-if(!cfg.free3){if(!cfg.ks?.an)cfg.on.claude=false;for(const k in AI)if(AI[k].free)cfg.on[k]=true;cfg.free3=true}cfg.gh=cfg.gh||"quangha1234";if(cfg.m.dola==="bytedance-seed/seed-2.1-turbo")delete cfg.m.dola;
+if(!cfg.free3){if(!cfg.ks?.an)cfg.on.claude=false;for(const k in AI)if(AI[k].free)cfg.on[k]=true;cfg.free3=true}cfg.gh=cfg.gh||"quangha1234";if(cfg.m.nemo==="nvidia/nemotron-3-ultra-550b-a55b:free")delete cfg.m.nemo;if(cfg.m.dola==="bytedance-seed/seed-2.1-turbo")delete cfg.m.dola;
 for(const k in AI)cfg.m[k]=cfg.m[k]||AI[k].def;
 if(cfg.key)cfg.ks.or=cfg.ks.or||cfg.key;delete cfg.key;
 let models=[],ks={...cfg.ks},jobs=load("tdai_jobs",[]),cur=null,files=[],ctl=null;
@@ -127,9 +127,23 @@ const lead=j=>j.lead||"claude";
 const team=j=>[lead(j),...Object.keys(AI).filter(a=>a!==lead(j)&&j.team.includes(a))];
 const direct=a=>a==="claude"&&ks.an?"an":a==="gemini"&&ks.go?"go":"";
 const lack=L=>L.filter(a=>!direct(a)&&!ks.or);
-const gone=a=>AI[a].free&&models.length>0&&!models.some(m=>m.id===cfg.m[a]);
+/* Ghế miễn phí: model chính bận thì thử model cùng hãng, model miễn phí khác, cuối cùng là một model Gemini miễn phí khác */
+const bad={},good={},via={},hold={};
+const SPARE=["z-ai/glm-5.3:free","nvidia/nemotron-3.5-super-vl:free","nvidia/nemotron-3.5-lightning:free","prime-intellect/intellect-4:free","particle-ai/particle-1:free","recursive/flint-v1.1:free"];
+const GOO={glm:["gemini-4-hydrogen","gemini-3.8-flash"],nemo:["gemini-3.8-flash","gemini-3.6-flash"],inte:["gemini-3.5-flash-lite","gemini-3.1-flash-lite"],gemini:["gemini-4-hydrogen","gemini-3.8-flash","gemini-3.5-flash-lite"]};
+const label=id=>id.split("/").pop().replace(":free","");
+function seats(ai){
+ const G=ks.go&&cfg.free?(GOO[ai]||[]).map(x=>({id:"google/"+x,go:true})):[],own={id:cfg.m[ai],own:true,go:direct(ai)==="go"};
+ let L;
+ if(AI[ai].free){const F=(models.length?models.filter(m=>m.id.endsWith(":free")&&(m.context_length||1e6)>=1e5&&!m.id.startsWith("google/")&&!/lfm|rerank|embed|guard|safety|decision|score|reward/i.test(m.id)).map(m=>m.id):SPARE),used=Object.keys(AI).filter(a=>a!==ai&&AI[a].free&&cfg.on[a]).map(a=>good[a]||cfg.m[a]);
+  const rest=F.filter(x=>x!==own.id&&!used.includes(x)).sort((a,b)=>b.startsWith(AI[ai].pre)-a.startsWith(AI[ai].pre));
+  L=[...(ks.or?[own,...rest.map(id=>({id}))].filter(x=>x.own||x.id.endsWith(":free")):[]).filter(x=>!(bad[x.id]>Date.now())&&!(bad.or>Date.now())).slice(0,3),...G]}
+ else if(ai==="gemini"&&own.go&&cfg.free)L=[own,...G.filter(x=>x.id!==own.id)];
+ else return[own];
+ L=L.filter(x=>!(bad[x.id]>Date.now()));const g=L.findIndex(x=>x.id===good[ai]);if(g>0)L.unshift(...L.splice(g,1));
+ return L.length?L:[own]}
 /* AI miễn phí chưa có khóa hoặc hết miễn phí thì tạm vắng, không chặn cả nhóm */
-const away=()=>Object.keys(AI).filter(a=>AI[a].free&&cfg.on[a]&&(!ks.or||gone(a)));
+const away=()=>Object.keys(AI).filter(a=>AI[a].free&&cfg.on[a]&&!ks.or);
 const onAI=()=>{const w=away(),l=Object.keys(AI).filter(a=>cfg.on[a]&&!w.includes(a));return l.length?l:["gemini"]};
 const nm=w=>AI[w]?.n||(w==="web"?"Tra mạng":"App");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -178,9 +192,10 @@ const wait=(ms,sig)=>new Promise((r,x)=>{if(sig?.aborted)return x(new Stop("Đã
 const PR={"anthropic/claude-sonnet-5.6":[2,10],"google/gemini-helium":[1.5,7.5]};
 function price(id,i,o){const m=models.find(x=>x.id===id),p=m?[m.pricing.prompt*1e6,m.pricing.completion*1e6]:PR[id]||[4,20];return(i*p[0]+o*p[1])/1e6}
 /* Mỗi nơi một định dạng: trả về url, header, body và cách đọc kết quả */
-function route(ai,msgs,max){
- if(AI[ai].free&&!cfg.m[ai].endsWith(":free"))throw new Error(AI[ai].n+" chỉ được dùng model miễn phí. Chọn lại trong Cài đặt.");
- const id=cfg.m[ai],bare=id.split("/")[1].split(":")[0],d=direct(ai),sys=msgs.filter(m=>m.role==="system").map(m=>m.content).join("\n"),rest=msgs.filter(m=>m.role!=="system");
+function route(ai,msgs,max,seat){
+ const id=seat.id,d=seat.own?direct(ai):seat.go?"go":"";
+ if(AI[ai].free&&!seat.go&&!id.endsWith(":free"))throw new Error(AI[ai].n+" chỉ được dùng model miễn phí. Chọn lại trong Cài đặt.");
+ const bare=id.split("/")[1].split(":")[0],sys=msgs.filter(m=>m.role==="system").map(m=>m.content).join("\n"),rest=msgs.filter(m=>m.role!=="system");
  const list=c=>typeof c==="string"?[{type:"text",text:c}]:c,b64=u=>u.slice(u.indexOf(",")+1);
  if(d==="an")return{at:"Anthropic",url:"https://api.anthropic.com/v1/messages",h:{"x-api-key":ks.an,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
   body:{model:bare.replace(/\./g,"-"),max_tokens:max,...(sys?{system:sys}:{}),messages:rest.map(m=>({role:m.role,content:list(m.content).map(p=>p.type==="text"?p:{type:"image",source:{type:"base64",media_type:"image/jpeg",data:b64(p.image_url.url)}})}))},
@@ -202,19 +217,33 @@ function why(at,code,msg,id){
  return t+(msg?" ("+msg.slice(0,300)+")":"")}
 async function post(ai,messages,max,sig){
  if(lack([ai]).length)throw new Error("Chưa có khóa cho "+AI[ai].n+".");
+ const L=seats(ai),multi=L.length>1||AI[ai].free;let last;
+ for(let i=0;i<L.length;i++){const seat=L[i];if(bad[seat.id]>Date.now()&&i<L.length-1)continue;
+  if(!seat.own&&i<L.length-1&&(hold[seat.id]&&hold[seat.id]!==ai||Object.keys(good).some(a=>a!==ai&&good[a]===seat.id)))continue;
+  hold[seat.id]=ai;
+  try{const r=await send(ai,seat,messages,max,sig,multi&&i<L.length-1?0:2);
+   if(multi&&!r.text.trim()&&i<L.length-1){bad[seat.id]=Date.now()+6e5;continue}
+   good[ai]=seat.id;via[ai]=seat.own?"":label(seat.id);return r}
+  catch(e){if(e instanceof Stop||!multi)throw e;
+   if(e.code===401||e.code===402||/data policy|privacy/i.test(e.message)||/per.?day|daily/i.test(e.message)&&!seat.go)bad.or=seat.go?bad.or:Date.now()+(e.code===429?36e5:6e4);
+   bad[seat.id]=Date.now()+(e.code===429?18e4:6e5);if(!last||seat.own)last=e;
+   if(bad.or>Date.now()&&!seat.go)while(i+1<L.length&&!L[i+1].go)i++}
+  finally{if(hold[seat.id]===ai)delete hold[seat.id]}}
+ throw last||new Error(AI[ai].n+" đang bận, thử lại sau.")}
+async function send(ai,seat,messages,max,sig,retry){
  for(let t=0;;t++){
   if(sig?.aborted)throw new Stop("Đã dừng.");
-  const q=route(ai,messages,max),c=new AbortController(),off=()=>c.abort(),tm=setTimeout(off,360000);
+  const q=route(ai,messages,max,seat),c=new AbortController(),off=()=>c.abort(),tm=setTimeout(off,AI[ai].free&&!retry?120000:360000);
   sig?.addEventListener("abort",off,{once:true});let again=0;
   try{
    const r=await fetch(q.url,{method:"POST",signal:c.signal,headers:{"Content-Type":"application/json",...q.h},body:JSON.stringify(q.body)});
    const d=await r.json().catch(()=>({})),code=r.ok?(d.error?.code||0):r.status;
    if(!code)return q.read(d);
-   if((code===429||code>=500)&&t<2)again=(code===429?(q.slow?20000:AI[ai].free?8000:3000):3000)*(t+1);
-   else throw new Error(why(q.at,code,String(d.error?.message||""),cfg.m[ai]));
+   if((code===429||code>=500)&&t<retry)again=(code===429?(q.slow?20000:AI[ai].free?8000:3000):3000)*(t+1);
+   else{const raw=d.error?.metadata?.raw,e=new Error(why(q.at,code,String(d.error?.message||"")+(raw?": "+String(typeof raw==="string"?raw:JSON.stringify(raw)).slice(0,160):""),seat.id));e.code=code;throw e}
   }catch(e){
    if(sig?.aborted)throw new Stop("Đã dừng.");
-   if(e.name==="AbortError")throw new Error("Chờ quá 6 phút không có trả lời.");
+   if(e.name==="AbortError")throw new Error("Chờ quá lâu không có trả lời.");
    if(e instanceof TypeError)throw new Error("Không kết nối được "+q.at+". Kiểm tra mạng.");
    throw e;
   }finally{clearTimeout(tm);sig?.removeEventListener("abort",off)}
@@ -424,7 +453,7 @@ async function talk(c){
     try{const from=c.m.reduce((n,m)=>n+(m.src?.length||0),0),x=await lookup(parse(t),from);c.m.push({w:"web",t:x.t,src:x.src,from})}
     catch(e){c.m.push({w:"app",t:"Không tra được mạng: "+e.message+". Câu trả lời dưới đây có thể dùng thông tin cũ."})}
     persistC();if(sig.aborted)throw new Stop("Đã dừng.");continue}
-   c.m.push({w:a,k,t})}
+   c.m.push({w:a,k,t,...(via[a]?{via:via[a]}:{})})}
   catch(e){if(e instanceof Stop)throw e;
    if(k==="reply"||k==="again")c.m.push({w:"app",t:AI[a].n+" vắng lượt này: "+e.message});
    else{const sub=c.todo.length>1||k==="end"?onAI().filter(b=>k!=="ans"||b!=="claude").find(b=>b!==a&&!(c.out||[]).includes(b)&&!lack([b]).length):null;if(!sub)throw e;
@@ -441,10 +470,10 @@ function drawC(jump){
  $("cDel").disabled=!cc||!!ctl;$("cNew").disabled=$("cSel").disabled=!!ctl;
  const run=ctl&&busyAI;$("cGo").textContent=run?"Dừng":"Gửi";$("cGo").disabled=!!ctl&&!run;
  const no=lack(L);
- $("cLog").innerHTML=(cc?.m.length?cc.m.map((m,i)=>m.w==="app"?`<p class="mut">${esc(m.t)}</p>`:m.w==="web"?`<details class="msg" data-w="${i}"><summary><span class="who web">Tra mạng</span> · ${m.src.length} nguồn</summary><div class="body md">${srcs(m.src,m.from)}</div></details>`:`<div class="cm ${m.w==="me"?"me":m.k||""}">${m.w==="me"?"":`<div><span class="who ${m.w}">${AI[m.w].n}</span>${role(m)?" · "+role(m):""}</div>`}<div class="md">${md(m.t)}</div>${(m.files||[]).length?`<div>Gửi kèm: ${esc(m.files.map(f=>f.name).join(", "))}</div>`:""}${m.w==="me"?"":`<button class="cp" data-cp="${i}">Chép</button>`}</div>`).join("")
+ $("cLog").innerHTML=(cc?.m.length?cc.m.map((m,i)=>m.w==="app"?`<p class="mut">${esc(m.t)}</p>`:m.w==="web"?`<details class="msg" data-w="${i}"><summary><span class="who web">Tra mạng</span> · ${m.src.length} nguồn</summary><div class="body md">${srcs(m.src,m.from)}</div></details>`:`<div class="cm ${m.w==="me"?"me":m.k||""}">${m.w==="me"?"":`<div><span class="who ${m.w}">${AI[m.w].n}</span>${role(m)?" · "+role(m):""}${m.via?`<span class="mut"> · ghế đang do ${esc(m.via)} ngồi thay</span>`:""}</div>`}<div class="md">${md(m.t)}</div>${(m.files||[]).length?`<div>Gửi kèm: ${esc(m.files.map(f=>f.name).join(", "))}</div>`:""}${m.w==="me"?"":`<button class="cp" data-cp="${i}">Chép</button>`}</div>`).join("")
   :`<div class="cm end"><h2>Hỏi gì cũng được, đại ca</h2><p>Câu khó thì chọn <strong>${o[0][1]}</strong>: ${L.length>1?L.map(a=>AI[a].n).join(", ")+" cùng bàn, góp ý cho nhau, rồi chốt. Claude là đội trưởng, chốt câu cuối. Muốn kỹ hơn thì chọn <strong>Tranh luận sâu 2 vòng</strong>.":AI[L[0]].n+" trả lời, tự soát lại rồi chốt."}${canWeb()?" Câu cần tin mới thì app tự tra mạng và ghi nguồn.":""} Câu đơn giản thì chọn <strong>Hỏi nhanh</strong>.</p></div>`)
   +(cc&&!ctl&&!cc.todo.length&&cc.m.length&&!["me","app","web","claude"].includes(cc.m.at(-1).w)?`<div class="cm end"><h3>Nhờ Claude chốt câu cuối</h3><p>Bấm nút dưới: app chép cả cuộc bàn rồi mở Claude. Sang đó bấm giữ ô nhập, chọn Dán, rồi gửi.</p><div class="row"><button class="main" data-cl="1">Nhờ Claude chốt</button> <button data-pa="1">Dán câu chốt về đây</button></div>${paste?'<label for="cEnd">Câu chốt của Claude</label><textarea id="cEnd"></textarea><div class="row"><button class="main" data-sv="1">Lưu câu chốt</button></div>':""}</div>`:"")
-  +(away().length?`<p class="mut">Đang vắng: ${away().map(a=>AI[a].n).join(", ")}. ${ks.or?"Model hết miễn phí, chọn model khác trong Cài đặt.":"Nhập khóa OpenRouter trong Cài đặt để mời vào nhóm, không cần nạp tiền."}</p>`:"")
+  +(away().length?`<p class="mut">Đang vắng: ${away().map(a=>AI[a].n).join(", ")}. Nhập khóa OpenRouter trong Cài đặt để mời vào nhóm, không cần nạp tiền.</p>`:"")
   +(no.length?`<p class="st warn">Chưa có khóa cho ${no.map(a=>AI[a].n).join(", ")}. Vào Cài đặt để nhập khóa hoặc bỏ chọn AI đó.</p>`:"")
   +(run?`<p class="mut">${busyAI==="web"?"Đang tra mạng và đọc bài báo":AI[busyAI].n+" đang suy nghĩ"}...</p>`:"")
   +(cc?.todo.length&&!ctl?`<div class="cm err"><p class="st bad">${esc(cc.err||"Câu trả lời đang dở.")}</p><button data-go="1">Trả lời tiếp</button></div>`:"");
@@ -496,9 +525,9 @@ function openSet(){for(const k of["go","an","or"])$("k_"+k).value=ks[k]||"";$("f
  getModels().then(()=>{pull();aiRows()}).catch(()=>{$("tmsg").textContent="Chưa tải được danh sách model, đang dùng model mặc định."})}
 function saveSet(){pull();if(!Object.keys(AI).some(a=>cfg.on[a]))cfg.on.gemini=true;{const had=ks.an;for(const k of["go","an","or"])ks[k]=$("k_"+k).value.trim();if(ks.an&&!had)cfg.on.claude=true}cfg.web=$("web").checked;cfg.free=$("free").checked;cfg.gh=$("gh").value.trim().replace(/^.*github\.com\//i,"").replace(/^@|\/.*$/g,"");cfg.rem=$("rem").checked;cfg.ks=cfg.rem?{...ks}:{};cfg.cap=Math.max(.05,+$("cap").value||1);cfg.rnd=Math.min(6,Math.max(1,Math.round(+$("rnd").value)||3));store("tdai_cfg2",cfg);draw();drawC()}
 $("bSet").onclick=openSet;$("bClose").onclick=()=>$("dlg").close();$("bSave").onclick=()=>{saveSet();$("dlg").close()};
-$("bTest").onclick=async()=>{saveSet();$("bTest").disabled=true;$("tmsg").textContent="Đang gọi từng AI...";
+$("bTest").onclick=async()=>{saveSet();for(const k in bad)delete bad[k];for(const k in good)delete good[k];$("bTest").disabled=true;$("tmsg").textContent="Đang gọi từng AI...";
  const L=onAI();const r=await Promise.allSettled(L.map(k=>post(k,[{role:"user",content:"Trả lời đúng một chữ: OK"}],1000)));
- $("tmsg").textContent=L.map((k,i)=>AI[k].n+": "+(r[i].status==="fulfilled"?"được":r[i].reason.message)).join(" · ");$("bTest").disabled=false};
+ $("tmsg").textContent=L.map((k,i)=>AI[k].n+": "+(r[i].status==="fulfilled"?"được"+(via[k]?" ("+via[k]+" ngồi thay)":""):r[i].reason.message)).join(" · ");$("bTest").disabled=false};
 draw();show(view==="chat"?"chat":"job");if(!lack(onAI()).length)getModels().catch(()=>{});
 APP?.ready?.();
 if(APP?.check&&cfg.gh&&Date.now()-(cfg.chk||0)>432e5)APP.check(cfg.gh);
