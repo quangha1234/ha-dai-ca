@@ -104,7 +104,7 @@ details summary{cursor:pointer}dialog details{margin-top:16px}dialog summary{min
 <script>
 "use strict";
 const APP=window.TDApp;
-const VER=11,VNAME="2.0";
+const VER=12,VNAME="2.1";
 const $=id=>document.getElementById(id);
 const AI={
  claude:{n:"Claude",pre:"anthropic/",def:"anthropic/claude-sonnet-5.6",g:"đội trưởng: chia việc, tổng hợp, sửa lỗi"},
@@ -188,6 +188,12 @@ const WHEN="tin tức, giá cả, tỷ giá, thời tiết, luật và quy đị
 
 /* ---------- Gọi AI ---------- */
 class Stop extends Error{}
+/* Mất mạng: không đổi AI, đợi app hiện lại và có mạng rồi gọi tiếp */
+class Net extends Stop{}
+let netWait=false;
+const awake=sig=>new Promise((y,n)=>{const ok=()=>!document.hidden&&navigator.onLine!==false,ev=["online","visibilitychange"];
+ const end=f=>{ev.forEach(e=>{removeEventListener(e,go);document.removeEventListener(e,go)});sig?.removeEventListener("abort",ab);f()},go=()=>ok()&&end(y),ab=()=>end(()=>n(new Stop("Đã dừng.")));
+ if(sig?.aborted)return n(new Stop("Đã dừng."));ev.forEach(e=>{addEventListener(e,go);document.addEventListener(e,go)});sig?.addEventListener("abort",ab,{once:true});go()});
 const wait=(ms,sig)=>new Promise((r,x)=>{if(sig?.aborted)return x(new Stop("Đã dừng."));const t=setTimeout(r,ms);sig?.addEventListener("abort",()=>{clearTimeout(t);x(new Stop("Đã dừng."))},{once:true})});
 const PR={"anthropic/claude-sonnet-5.6":[2,10],"google/gemini-helium":[1.5,7.5]};
 function price(id,i,o){const m=models.find(x=>x.id===id),p=m?[m.pricing.prompt*1e6,m.pricing.completion*1e6]:PR[id]||[4,20];return(i*p[0]+o*p[1])/1e6}
@@ -231,6 +237,7 @@ async function post(ai,messages,max,sig){
   finally{if(hold[seat.id]===ai)delete hold[seat.id]}}
  throw last||new Error(AI[ai].n+" đang bận, thử lại sau.")}
 async function send(ai,seat,messages,max,sig,retry){
+ let lost=0;
  for(let t=0;;t++){
   if(sig?.aborted)throw new Stop("Đã dừng.");
   const q=route(ai,messages,max,seat),c=new AbortController(),off=()=>c.abort(),tm=setTimeout(off,AI[ai].free&&!retry?120000:360000);
@@ -244,9 +251,10 @@ async function send(ai,seat,messages,max,sig,retry){
   }catch(e){
    if(sig?.aborted)throw new Stop("Đã dừng.");
    if(e.name==="AbortError")throw new Error("Chờ quá lâu không có trả lời.");
-   if(e instanceof TypeError)throw new Error("Không kết nối được "+q.at+". Kiểm tra mạng.");
-   throw e;
+   if(!(e instanceof TypeError))throw e;
+   if(++lost>4)throw new Net("Mất kết nối tới "+q.at+". Kiểm tra Wi-Fi hoặc 4G rồi bấm chạy tiếp.");
   }finally{clearTimeout(tm);sig?.removeEventListener("abort",off)}
+  if(!again&&lost){t--;netWait=true;drawC();try{await awake(sig);await wait(window.__fast?5:[1500,3000,6000,10000][lost-1],sig)}finally{netWait=false;drawC()}continue}
   await wait(window.__fast?5:again,sig);
  }}
 function brief(j){
@@ -475,7 +483,7 @@ function drawC(jump){
   +(cc&&!ctl&&!cc.todo.length&&cc.m.length&&!["me","app","web","claude"].includes(cc.m.at(-1).w)?`<div class="cm end"><h3>Nhờ Claude chốt câu cuối</h3><p>Bấm nút dưới: app chép cả cuộc bàn rồi mở Claude. Sang đó bấm giữ ô nhập, chọn Dán, rồi gửi.</p><div class="row"><button class="main" data-cl="1">Nhờ Claude chốt</button> <button data-pa="1">Dán câu chốt về đây</button></div>${paste?'<label for="cEnd">Câu chốt của Claude</label><textarea id="cEnd"></textarea><div class="row"><button class="main" data-sv="1">Lưu câu chốt</button></div>':""}</div>`:"")
   +(away().length?`<p class="mut">Đang vắng: ${away().map(a=>AI[a].n).join(", ")}. Nhập khóa OpenRouter trong Cài đặt để mời vào nhóm, không cần nạp tiền.</p>`:"")
   +(no.length?`<p class="st warn">Chưa có khóa cho ${no.map(a=>AI[a].n).join(", ")}. Vào Cài đặt để nhập khóa hoặc bỏ chọn AI đó.</p>`:"")
-  +(run?`<p class="mut">${busyAI==="web"?"Đang tra mạng và đọc bài báo":AI[busyAI].n+" đang suy nghĩ"}...</p>`:"")
+  +(run?`<p class="mut">${netWait?"Mất mạng, đang tự nối lại":busyAI==="web"?"Đang tra mạng và đọc bài báo":AI[busyAI].n+" đang suy nghĩ"}...</p>`:"")
   +(cc?.todo.length&&!ctl?`<div class="cm err"><p class="st bad">${esc(cc.err||"Câu trả lời đang dở.")}</p><button data-go="1">Trả lời tiếp</button></div>`:"");
  if($("cEnd"))$("cEnd").value=keepP;
  if(jump&&view==="chat")requestAnimationFrame(()=>{const x=$("cLog").querySelectorAll(".cm"),l=x[x.length-1];if(run||!l)scrollTo(0,document.body.scrollHeight);else l.scrollIntoView({block:"start"})})}
