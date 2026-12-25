@@ -49,7 +49,7 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
 <div>
  <section class="card">
   <h2>Giao việc</h2>
-  <label for="brief" style="margin-top:0">Bạn cần làm gì?</label>
+  <label for="brief" style="margin-top:0">Đại ca muốn chúng em làm gì?</label>
   <textarea id="brief" placeholder="Ví dụ: Bóc tách ván tủ áo cao 2400, rộng 1800, sâu 600, ván 17 mm, 3 cánh mở, hậu 5 mm..."></textarea>
   <label for="files">Gửi kèm ảnh hoặc file chữ</label>
   <input type="file" id="files" multiple accept="image/*,.txt,.md,.csv,.rb,.html,.js,.json,.py,.nc,.gcode">
@@ -83,7 +83,7 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
 <script>
 "use strict";
 const APP=window.TDApp;
-const VER=5,VNAME="1.4";
+const VER=6,VNAME="1.5";
 const $=id=>document.getElementById(id);
 const AI={
  claude:{n:"Claude",pre:"anthropic/",def:"anthropic/claude-sonnet-5.6",g:"đội trưởng: chia việc, tổng hợp, sửa lỗi"},
@@ -215,7 +215,7 @@ CHỈ trả về JSON:
     o=>Array.isArray(o.viec)&&(o.viec.length||o.cau_hoi?.length)&&o.viec.every(v=>v&&v.ten&&v.mo_ta),sig);
    for(const k of["cau_hoi","gia_dinh","tieu_chi"])p[k]=Array.isArray(p[k])?p[k].map(String):[];
    p.viec=p.viec.slice(0,6);p.viec.forEach((v,i)=>{if(!T.includes(v.ai))v.ai=T[(i+1)%T.length]});
-   if(p.cau_hoi.length&&!j.answers){j.ask=p.cau_hoi;j.status="ask";say(j,L,"Cần hỏi chủ trước khi làm",p.cau_hoi.map(x=>"- "+x).join("\n"));return}
+   if(p.cau_hoi.length&&!j.answers){j.ask=p.cau_hoi;j.status="ask";say(j,L,"Cần hỏi đại ca trước",p.cau_hoi.map(x=>"- "+x).join("\n"));return}
    if(!p.viec.length)throw new Error(LN+" chưa chia được việc. Bấm Chạy tiếp để thử lại.");
    j.plan=p;
    say(j,L,"Chia việc cho đội",`${p.tom_tat||""}\n\n${p.viec.map((v,i)=>`${i+1}. **${AI[v.ai].n}** – ${v.ten}: ${v.mo_ta}`.replace(/\n+/g," ")).join("\n")}${p.gia_dinh.length?"\n\n**Giả định**\n"+p.gia_dinh.map(x=>"- "+x).join("\n"):""}${p.tieu_chi.length?"\n\n**Tiêu chí nghiệm thu**\n"+p.tieu_chi.map(x=>"- "+x).join("\n"):""}`)}
@@ -238,7 +238,7 @@ CHỈ trả về JSON:
   if(j.revise){
    j.step=3;draw();
    const d=split(await call(j,L,{k:"fix",sys:"Bạn là đội trưởng, sửa bài theo ý chủ."},`${ctx}\n\nBẢN HIỆN TẠI:\n${j.draft}\n\nSửa theo yêu cầu mới nhất của chủ, giữ nguyên phần không liên quan. Viết: (1) đã sửa gì; (2) một dòng chỉ có ${MARK}; (3) toàn bộ bản hoàn chỉnh.`,sig));
-   j.draft=d.draft;j.reply=d.reply;j.rounds=[];j.revise=false;say(j,L,"Sửa theo ý chủ",d.reply||"Đã sửa.")}
+   j.draft=d.draft;j.reply=d.reply;j.rounds=[];j.revise=false;say(j,L,"Sửa theo ý đại ca",d.reply||"Đã sửa.")}
   const who=mates.length?mates:[L];
   for(;;){
    let R=j.rounds.at(-1);
@@ -295,7 +295,7 @@ function draw(){
  const same=shown===j.id,open=same?[...M.querySelectorAll(".msg[open]")].map(x=>x.dataset.i):[],keep=same?{fb:$("fb")?.value,ans:$("ans")?.value,f:document.activeElement?.id}:{};shown=j.id;
  let h=`<section class="card"><h2>${esc(j.title)}</h2>${j.demo?'<p class="st warn">Bản mẫu, không phải câu trả lời thật của các AI.</p>':""}<ol class="steps">${STEPS.map((s,i)=>`<li class="${j.status==="ok"||i<j.step?"done":i===j.step?"now":""}">${s}</li>`).join("")}</ol><p class="mut">${ST[j.status][0]}${j.demo?"":". Đã tốn "+usd(j.cost)}</p>${j.status==="run"?'<button data-a="stop">Dừng</button>':""}</section>`;
  if(j.status==="err"||j.status==="stop")h+=`<section class="card err"><p class="st bad">${esc(j.error||"Việc đang dở.")}</p>${j.files.some(f=>f.text==null&&!f.img)?'<p>Ảnh kèm theo không được lưu sau khi đóng trang. Nên giao lại việc này kèm ảnh.</p>':""}<button class="main" data-a="go">Chạy tiếp</button></section>`;
- if(j.status==="ask")h+=`<section class="card"><h2>${AI[lead(j)].n} cần hỏi</h2><ol>${j.ask.map(q=>"<li>"+esc(q)+"</li>").join("")}</ol><label for="ans">Trả lời của bạn</label><textarea id="ans"></textarea><div class="row"><button class="main" data-a="ans">Gửi trả lời</button></div></section>`;
+ if(j.status==="ask")h+=`<section class="card"><h2>${AI[lead(j)].n} cần hỏi đại ca trước</h2><ol>${j.ask.map(q=>"<li>"+esc(q)+"</li>").join("")}</ol><label for="ans">Trả lời của bạn</label><textarea id="ans"></textarea><div class="row"><button class="main" data-a="ans">Gửi trả lời</button></div></section>`;
  if(j.draft&&(j.status==="wait"||j.status==="ok")){
   h+=`<section class="card"><h2>${j.status==="ok"?"Kết quả đã chốt":"Kết quả chờ bạn chốt"}</h2>${verdict(j)}<div class="md">${md(j.draft)}</div><div class="row">${j.status==="wait"?'<button class="main" data-a="ok">Chốt</button>':""}<button data-a="copy">Chép</button><button data-a="dl">Tải kết quả</button>${codes(j.draft).map((c,i)=>`<button data-a="code" data-n="${i}">Tải mã ${i+1} (.${c.x})</button>`).join("")}</div>
   ${j.demo?"":'<label for="fb">Muốn sửa gì?</label><textarea id="fb" style="min-height:90px"></textarea><div class="row"><button data-a="fix">Gửi yêu cầu sửa</button></div>'}</section>`}
