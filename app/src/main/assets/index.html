@@ -12,7 +12,7 @@ h1{font-size:20px;margin:12px}button{font:inherit;border:0;border-radius:16px;pa
 .mic{background:#2fa86b;color:#fff;font-size:18px}nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;padding:6px;gap:4px}
 nav button{flex:1;padding:8px 2px;font-size:13px;box-shadow:none}#msg{min-height:24px;font-size:18px;margin:8px}
 </style></head><body>
-<h1 id="title">Bé Học Tiếng Anh ⭐ <span id="stars">0</span></h1><main id="main"></main><div id="msg"></div>
+<h1 id="title">Bé Học Tiếng Anh ⭐ <span id="stars">0</span></h1><div class="row" id="tools"></div><div id="voices"></div><main id="main"></main><div id="msg"></div>
 <nav id="nav"></nav>
 <script>
 // Mỗi dòng: hình, tiếng Anh, tiếng Việt, câu tiếng Anh, nghĩa câu
@@ -76,7 +76,7 @@ const $=id=>document.getElementById(id);
 let topic=Object.keys(DATA)[0],tab=0,ti=0,quiz,onHeard=null,stars=0;
 try{stars=+localStorage.getItem('stars')||0}catch(e){}
 function star(){stars++;$('stars').textContent=stars;try{localStorage.setItem('stars',stars)}catch(e){}}
-function say(t,l='en-US'){if(window.Android)return Android.speak(t,l);if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang=l;u.rate=.85;speechSynthesis.speak(u)}
+function say(t,l='en-US'){if(window.Android)return Android.speak(t,l);if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang=l;u.rate=slow?.55:.9;speechSynthesis.speak(u)}
 function quiet(){if(window.Android)Android.stop();else if(window.speechSynthesis)speechSynthesis.cancel()}
 function listen(lang,cb){quiet();onHeard=cb;$('msg').textContent='🎤 Đang nghe…';
  if(window.Android)return Android.listen(lang);
@@ -135,5 +135,22 @@ function ask(){box('bubble','🐝 Mình là Bee. Bé hỏi mình nhé!<br><small
  box('row').append(btn('🎤 Hỏi tiếng Việt',()=>listen('vi-VN',heard),'mic'),btn('🎤 Ask in English',()=>listen('en-US',heard),'mic'));
  const r=box('row'),i=document.createElement('input');i.placeholder='Hoặc gõ câu hỏi';i.style.cssText='font:inherit;padding:12px;border-radius:12px;border:1px solid #ccc';
  r.append(i,btn('Gửi',()=>i.value&&reply(i.value)));$('main').append(out)}
+let slow=false;const picked={};
+const LANGS=[['en-US','Tiếng Anh','Hello! I like bananas.'],['vi-VN','Tiếng Việt','Chào bé, mình cùng học nhé.']];
+try{slow=localStorage.getItem('slow')=='1';LANGS.forEach(([l])=>picked[l]=localStorage.getItem('voice-'+l)||'')}catch(e){}
+function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function applyVoice(){if(!window.Android)return;Android.setRate(slow?0.55:0.9);LANGS.forEach(([l])=>Android.setVoice(l,picked[l]||''))}
+function tools(){const t=$('tools');t.innerHTML='';
+ t.append(btn(slow?'🐢 Đọc chậm: BẬT':'🐢 Đọc chậm: tắt',()=>{slow=!slow;save('slow',slow?'1':'0');applyVoice();tools();quiet();say('I like bananas.')},slow?'on':''),
+ btn('👩 Chọn giọng',()=>{if($('voices').innerHTML)$('voices').innerHTML='';else voicePanel()}))}
+function voicePanel(){const p=$('voices');p.innerHTML='';
+ if(!window.Android){p.textContent='Chọn giọng chỉ có trên app Android';return}
+ LANGS.forEach(([l,name,sample])=>{const list=JSON.parse(Android.voices(l)),d=document.createElement('div');d.className='bubble';d.textContent=name+': bấm để nghe thử, chọn giọng nữ bạn thích';
+  const r=document.createElement('div');r.className='row';d.append(r);
+  list.forEach((raw,i)=>{const star=raw[0]=='*',v=star?raw.slice(1):raw,on=picked[l]?picked[l]==v:star;
+   r.append(btn('Giọng '+(i+1),()=>{picked[l]=v;save('voice-'+l,v);applyVoice();voicePanel();quiet();say(sample,l)},on?'on':''))});
+  if(!list.length)r.textContent='Chưa thấy giọng nào. Hãy cài "Speech Services by Google".';
+  p.append(d)})}
+applyVoice();tools();
 $('stars').textContent=stars;render();
 </script></body></html>

@@ -9,12 +9,16 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
@@ -23,6 +27,7 @@ public class MainActivity extends Activity {
     private boolean ttsReady;
     private SpeechRecognizer recognizer;
     private String pendingLang;
+    private volatile float rate = 0.9f;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -46,9 +51,39 @@ public class MainActivity extends Activity {
                     call("onError", "Máy chưa có giọng đọc " + lang);
                     return;
                 }
-                tts.setSpeechRate(0.85f);
+                String want = "vi".equals(lang.substring(0, 2)) ? viVoice : enVoice;
+                Voice chosen = null;
+                for (Voice v : voicesFor(lang)) {
+                    if (v.getName().equals(want)) { chosen = v; break; }
+                }
+                if (chosen == null) chosen = femaleVoice(lang);
+                if (chosen != null) tts.setVoice(chosen);
+                tts.setPitch(1.0f);
+                tts.setSpeechRate(rate);
                 tts.speak(text, TextToSpeech.QUEUE_ADD, null, "u" + System.nanoTime());
             });
+        }
+
+        @JavascriptInterface
+        public void setRate(float value) {
+            rate = value;
+        }
+
+        @JavascriptInterface
+        public void setVoice(String lang, String name) {
+            if (lang.startsWith("vi")) viVoice = name; else enVoice = name;
+        }
+
+        @JavascriptInterface
+        public String voices(String lang) {
+            JSONArray list = new JSONArray();
+            if (!ttsReady) return list.toString();
+            Voice female = femaleVoice(lang);
+            for (Voice v : voicesFor(lang)) {
+                if (female != null && v.getName().equals(female.getName())) list.put("*" + v.getName());
+                else list.put(v.getName());
+            }
+            return list.toString();
         }
 
         @JavascriptInterface
@@ -67,6 +102,41 @@ public class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    private volatile String enVoice = "";
+    private volatile String viVoice = "";
+
+    private List<Voice> voicesFor(String lang) {
+        Locale want = Locale.forLanguageTag(lang);
+        List<Voice> out = new ArrayList<>();
+        try {
+            for (Voice v : tts.getVoices()) {
+                if (v.getLocale().getLanguage().equals(want.getLanguage())
+                        && v.getLocale().getCountry().equalsIgnoreCase(want.getCountry())
+                        && !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) {
+                    out.add(v);
+                }
+            }
+        } catch (Exception e) {
+            // một số bộ đọc không trả về danh sách giọng
+        }
+        Collections.sort(out, (a, b) -> a.getName().compareTo(b.getName()));
+        return out;
+    }
+
+    // Android không cho biết giới tính giọng, nên ưu tiên theo mã giọng nữ của Google
+    private Voice femaleVoice(String lang) {
+        String[] codes = lang.startsWith("vi")
+                ? new String[]{"-x-gft", "-x-vic", "-x-vie"}
+                : new String[]{"-x-sfg", "-x-tpf", "-x-tpc", "-x-iob", "-x-iog"};
+        List<Voice> all = voicesFor(lang);
+        for (String code : codes) {
+            for (Voice v : all) {
+                if (v.getName().contains(code) && v.getName().endsWith("-local")) return v;
+            }
+        }
+        return null;
     }
 
     @Override

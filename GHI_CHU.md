@@ -8,6 +8,8 @@ App APK cho bé: chữ + giọng nói, hình ảnh kèm tên Anh/Việt (vd bana
 - app/src/main/java/com/behoc/english/MainActivity.java: giọng đọc và nhận dạng giọng nói Android
 - .github/workflows/build-apk.yml: GitHub Actions đóng gói APK
 
+- Bản 1.1: giọng nữ mặc định, mục chọn giọng, nút đọc chậm.
+
 ## Lấy APK
 1. Đưa toàn bộ thư mục này (gồm cả .github) lên một repo GitHub.
 2. Tab Actions > Build APK > chờ chạy xong > tải BeHocTiengAnh-APK (file zip chứa app-debug.apk).
