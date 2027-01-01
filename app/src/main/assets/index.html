@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bé Học Tiếng Anh</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:sans-serif;background:#fff6e9;color:#33261d;text-align:center;padding-bottom:76px}
+h1{font-size:20px;margin:12px}button{font:inherit;border:0;border-radius:16px;padding:12px 16px;background:#fff;box-shadow:0 3px 0 #e4d3bd;color:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:0 10px;margin:10px 0}
+.on{background:#ff7a45;color:#fff}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px;padding:10px}
+.em{font-size:48px;display:block;line-height:1.3}.big{font-size:120px;line-height:1.3}
+.en{font-size:30px;font-weight:bold}.bubble{background:#fff;border-radius:20px;padding:14px;margin:12px;font-size:20px;box-shadow:0 3px 0 #e4d3bd}
+.mic{background:#2fa86b;color:#fff;font-size:18px}nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;padding:6px;gap:4px}
+nav button{flex:1;padding:8px 2px;font-size:13px;box-shadow:none}#msg{min-height:24px;font-size:18px;margin:8px}
+</style></head><body>
+<h1 id="title">Bé Học Tiếng Anh ⭐ <span id="stars">0</span></h1><main id="main"></main><div id="msg"></div>
+<nav id="nav"></nav>
+<script>
+// Mỗi dòng: hình, tiếng Anh, tiếng Việt, câu tiếng Anh, nghĩa câu
+const P=s=>s.trim().split('\n').map(l=>{const [e,en,vi,s,sv]=l.split(';');return{e,en,vi,s,sv}});
+const DATA={
+"🍎 Trái cây":P(`
+🍌;banana;quả chuối;I like bananas.;Con thích chuối.
+🍎;apple;quả táo;This is a red apple.;Đây là quả táo đỏ.
+🍊;orange;quả cam;I want an orange.;Con muốn một quả cam.
+🍇;grapes;quả nho;The grapes are sweet.;Nho ngọt.
+🍉;watermelon;dưa hấu;I eat watermelon.;Con ăn dưa hấu.
+🥭;mango;quả xoài;The mango is yellow.;Quả xoài màu vàng.
+🍓;strawberry;dâu tây;I love strawberries.;Con rất thích dâu tây.
+🍍;pineapple;quả dứa;This is a pineapple.;Đây là quả dứa.`),
+"🐶 Con vật":P(`
+🐶;dog;con chó;This is my dog.;Đây là chó của con.
+🐱;cat;con mèo;The cat is cute.;Con mèo dễ thương.
+🐔;chicken;con gà;I see a chicken.;Con thấy con gà.
+🦆;duck;con vịt;The duck can swim.;Con vịt biết bơi.
+🐷;pig;con lợn;The pig is pink.;Con lợn màu hồng.
+🐮;cow;con bò;The cow gives milk.;Con bò cho sữa.
+🐘;elephant;con voi;The elephant is big.;Con voi to.
+🐟;fish;con cá;The fish can swim.;Con cá biết bơi.
+🐦;bird;con chim;The bird can fly.;Con chim biết bay.`),
+"🎨 Màu sắc":P(`
+🔴;red;màu đỏ;It is red.;Nó màu đỏ.
+🔵;blue;màu xanh dương;The sky is blue.;Bầu trời màu xanh.
+🟢;green;màu xanh lá;The leaf is green.;Chiếc lá màu xanh.
+🟡;yellow;màu vàng;The sun is yellow.;Mặt trời màu vàng.
+⚫;black;màu đen;My hair is black.;Tóc con màu đen.
+⚪;white;màu trắng;Milk is white.;Sữa màu trắng.`),
+"🔢 Số đếm":P(`
+1️⃣;one;số một;I have one nose.;Con có một cái mũi.
+2️⃣;two;số hai;I have two eyes.;Con có hai mắt.
+3️⃣;three;số ba;I see three birds.;Con thấy ba con chim.
+4️⃣;four;số bốn;A dog has four legs.;Con chó có bốn chân.
+5️⃣;five;số năm;I am five.;Con năm tuổi.
+6️⃣;six;số sáu;I have six books.;Con có sáu quyển sách.
+7️⃣;seven;số bảy;There are seven days.;Có bảy ngày.
+8️⃣;eight;số tám;I see eight stars.;Con thấy tám ngôi sao.
+9️⃣;nine;số chín;I have nine pens.;Con có chín cây bút.
+🔟;ten;số mười;I have ten fingers.;Con có mười ngón tay.`),
+"👨‍👩‍👧 Gia đình":P(`
+👩;mother;mẹ;I love my mother.;Con yêu mẹ.
+👨;father;bố;I love my father.;Con yêu bố.
+👵;grandmother;bà;My grandmother is kind.;Bà con hiền.
+👴;grandfather;ông;My grandfather is funny.;Ông con vui tính.
+👶;baby;em bé;The baby is sleeping.;Em bé đang ngủ.`),
+"🚗 Đồ vật":P(`
+🚗;car;ô tô;This is a car.;Đây là ô tô.
+🚲;bicycle;xe đạp;I ride a bicycle.;Con đi xe đạp.
+✈️;airplane;máy bay;The airplane can fly.;Máy bay biết bay.
+📚;book;quyển sách;I read a book.;Con đọc sách.
+✏️;pencil;bút chì;This is my pencil.;Đây là bút chì của con.
+🏠;house;ngôi nhà;This is my house.;Đây là nhà của con.
+⚽;ball;quả bóng;I play with a ball.;Con chơi bóng.`)};
+const ABC="A apple 🍎,B banana 🍌,C cat 🐱,D dog 🐶,E elephant 🐘,F fish 🐟,G grapes 🍇,H house 🏠,I ice cream 🍦,J juice 🧃,K kite 🪁,L lion 🦁,M mango 🥭,N nose 👃,O orange 🍊,P pig 🐷,Q queen 👸,R rabbit 🐰,S sun ☀️,T tiger 🐯,U umbrella ☂️,V violin 🎻,W watermelon 🍉,X xylophone 🎼,Y yo-yo 🪀,Z zebra 🦓".split(',').map(x=>{const a=x.split(' ');return{L:a[0],e:a.pop(),w:a.slice(1).join(' ')}});
+const ALL=Object.values(DATA).flat();
+const TALK=[["Hello!","Xin chào!"],["How are you?","Bạn khỏe không?"],["I am fine, thank you.","Con khỏe, cảm ơn."],["What is your name?","Bạn tên gì?"],["Good morning!","Chào buổi sáng!"],["Good night!","Chúc ngủ ngon!"],["Thank you very much.","Cảm ơn nhiều."],["I am sorry.","Con xin lỗi."],["See you again!","Hẹn gặp lại!"]].map(([s,sv])=>({e:'💬',s,sv})).concat(ALL);
+const $=id=>document.getElementById(id);
+let topic=Object.keys(DATA)[0],tab=0,ti=0,quiz,onHeard=null,stars=0;
+try{stars=+localStorage.getItem('stars')||0}catch(e){}
+function star(){stars++;$('stars').textContent=stars;try{localStorage.setItem('stars',stars)}catch(e){}}
+function say(t,l='en-US'){if(window.Android)return Android.speak(t,l);if(!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(t);u.lang=l;u.rate=.85;speechSynthesis.speak(u)}
+function quiet(){if(window.Android)Android.stop();else if(window.speechSynthesis)speechSynthesis.cancel()}
+function listen(lang,cb){quiet();onHeard=cb;$('msg').textContent='🎤 Đang nghe…';
+ if(window.Android)return Android.listen(lang);
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R)return onError('Trình duyệt này không hỗ trợ micro');
+ const r=new R();r.lang=lang;r.maxAlternatives=5;
+ r.onresult=e=>onSpeech([...e.results[0]].map(a=>a.transcript).join('|'));
+ r.onerror=()=>onError('Chưa nghe rõ, bé nói lại nhé');r.start()}
+window.onSpeech=t=>{$('msg').textContent='';const f=onHeard;onHeard=null;if(f)f(t.split('|'))};
+window.onError=m=>{$('msg').textContent=m};
+const norm=s=>s.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N} ]/gu,'').replace(/\s+/g,' ').trim();
+const NUM={1:'one',2:'two',3:'three',4:'four',5:'five',6:'six',7:'seven',8:'eight',9:'nine',10:'ten'};
+const words=s=>norm(s).split(' ').map(w=>NUM[w]||w);
+function score(target,heard){const t=words(target);return Math.max(...heard.map(h=>{const w=words(h);return Math.round(100*t.filter(x=>{const i=w.indexOf(x);if(i<0)return false;w.splice(i,1);return true}).length/t.length)}))}
+const has=(q,p)=>(' '+q+' ').includes(' '+p+' ');
+function answer(raw){const q=norm(raw);
+ // từ dài khớp trước
+ const vi=[...ALL].sort((a,b)=>b.vi.length-a.vi.length).find(x=>has(q,x.vi)||has(q,x.vi.replace(/^(quả|con|màu|số|quyển|ngôi) /,'')));
+ const en=ALL.find(x=>has(q,x.en)||has(q,x.en+'s'));
+ if(/what is your name|whats your name|tên gì|tên là gì/.test(q)&&!vi&&!en)return[['My name is Bee.','en-US'],['Mình tên là Bee.','vi-VN']];
+ if(/how are you|khỏe không/.test(q))return[['I am fine, thank you!','en-US'],['Mình khỏe, cảm ơn bé!','vi-VN']];
+ if(/^(hello|hi)\b|xin chào|chào bạn/.test(q))return[['Hello! Nice to meet you.','en-US'],['Chào bé!','vi-VN']];
+ if(/thank you|cảm ơn/.test(q))return[['You are welcome!','en-US']];
+ // câu hỏi tiếng Anh: trả lời nghĩa tiếng Việt; câu tiếng Việt: trả lời tiếng Anh
+ const x=en||vi;
+ if(x)return[[x.vi+', tiếng Anh là','vi-VN'],[x.en+'. '+x.s,'en-US'],[x.sv,'vi-VN']];
+ return[['Mình chưa biết câu này. Bé thử hỏi: quả chuối tiếng Anh là gì?','vi-VN']]}
+const TABS=[["📖","Từ vựng"],["🔤","Chữ cái"],["🗣️","Nói theo"],["🎯","Đố vui"],["❓","Bé hỏi"]];
+function btn(html,fn,cls=''){const b=document.createElement('button');b.innerHTML=html;b.className=cls;b.onclick=fn;return b}
+function box(cls,html=''){const d=document.createElement('div');d.className=cls;d.innerHTML=html;$('main').append(d);return d}
+function render(){quiet();onHeard=null;$('msg').textContent='';$('main').innerHTML='';$('nav').innerHTML='';
+ TABS.forEach(([e,n],i)=>$('nav').append(btn(e+'<br>'+n,()=>{tab=i;render()},i==tab?'on':'')));
+ [words_,abc,speakTab,quizTab,ask][tab]()}
+function words_(){const r=box('row');Object.keys(DATA).forEach(k=>r.append(btn(k,()=>{topic=k;render()},k==topic?'on':'')));
+ const card=box('bubble','👇 Bé chạm vào hình nhé'),g=box('grid');
+ DATA[topic].forEach(x=>g.append(btn(`<span class="em">${x.e}</span><b>${x.en}</b><br>${x.vi}`,()=>{
+  card.innerHTML=`<div class="big">${x.e}</div><div class="en">${x.en}</div>${x.vi}<p>💬 ${x.s}<br><small>${x.sv}</small></p>`;
+  const a=document.createElement('div');a.className='row';
+  a.append(btn('🔊 Nghe từ',()=>{quiet();say(x.en)}),btn('🔊 Nghe câu',()=>{quiet();say(x.s)}),btn('🎤 Bé nói',()=>listen('en-US',h=>grade(x.en,h)),'mic'));
+  card.append(a);quiet();say(x.en);say(x.vi,'vi-VN');scrollTo(0,0)})))}
+function abc(){const card=box('bubble','👇 Bé chọn một chữ cái'),g=box('grid');
+ ABC.forEach(x=>g.append(btn(`<span class="en">${x.L}${x.L.toLowerCase()}</span><br>${x.e}`,()=>{card.innerHTML=`<div class="big">${x.e}</div><div class="en">${x.L} – ${x.w}</div>`;quiet();say(x.L.toLowerCase()+'.');say(x.w);scrollTo(0,0)})))}
+function grade(target,heard){const p=score(target,heard);if(p>=70){star();$('msg').textContent='🌟 Giỏi quá! '+p+'%';say('Great job!')}else{$('msg').textContent=`Bé nói: "${heard[0]}". Thử lại nhé!`;say('Try again.');say(target)}}
+function speakTab(){const x=TALK[ti%TALK.length];
+ box('bubble',`<div class="big">${x.e}</div><div class="en">${x.s}</div>${x.sv}`);
+ box('row').append(btn('🔊 Nghe mẫu',()=>{quiet();say(x.s)}),btn('🎤 Bé nói theo',()=>listen('en-US',h=>grade(x.s,h)),'mic'),btn('Câu tiếp ➡️',()=>{ti++;render()}))}
+function quizTab(){const mix=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+ const opts=mix(ALL).slice(0,4);quiz=opts[Math.random()*4|0];
+ box('bubble',`Đâu là <span class="en">${quiz.en}</span>?`);box('row').append(btn('🔊 Nghe lại',()=>say(quiz.en)));
+ const g=box('grid');opts.forEach(o=>g.append(btn(`<span class="big">${o.e}</span>`,()=>{quiet();if(o==quiz){star();say('Correct!');$('msg').textContent='🎉 Đúng rồi!';const q=quiz;setTimeout(()=>{if(tab==3&&quiz==q)render()},1500)}else{say('Try again.');$('msg').textContent='Chưa đúng, bé chọn lại nhé'}})));say(quiz.en)}
+function ask(){box('bubble','🐝 Mình là Bee. Bé hỏi mình nhé!<br><small>"Quả chuối tiếng Anh là gì?" · "What is banana?"</small>');
+ const out=document.createElement('div');
+ const reply=q=>{const a=answer(q);out.innerHTML='';const d=document.createElement('div');d.className='bubble';d.textContent='👧 '+q;const b=document.createElement('div');b.className='bubble';b.textContent='🐝 '+a.map(p=>p[0]).join(' ');out.append(d,b);quiet();a.forEach(p=>say(...p))};
+ // chọn câu nhận dạng đầu tiên mà app hiểu được
+ const heard=h=>reply(h.find(t=>!answer(t)[0][0].startsWith('Mình chưa'))||h[0]);
+ box('row').append(btn('🎤 Hỏi tiếng Việt',()=>listen('vi-VN',heard),'mic'),btn('🎤 Ask in English',()=>listen('en-US',heard),'mic'));
+ const r=box('row'),i=document.createElement('input');i.placeholder='Hoặc gõ câu hỏi';i.style.cssText='font:inherit;padding:12px;border-radius:12px;border:1px solid #ccc';
+ r.append(i,btn('Gửi',()=>i.value&&reply(i.value)));$('main').append(out)}
+$('stars').textContent=stars;render();
+</script></body></html>
