@@ -11,16 +11,23 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
-      - run: gradle assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BeHocTiengAnh-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-      - name: Save APK to branch
+      - name: Build
+        env:
+          KEY_B64: ${{ secrets.BEHOC_KEY }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk BeHocTiengAnh.apk
-          git config user.name github-actions
-          git config user.email github-actions@users.noreply.github.com
-          git add -f BeHocTiengAnh.apk
-          git commit -m "Add built APK"
-          git push
+          if [ -n "$KEY_B64" ]; then
+            echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            KEYSTORE_FILE="$RUNNER_TEMP/release.jks" gradle assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk BeHocTiengAnh.apk
+            code=$(grep -oP 'versionCode \K\d+' app/build.gradle)
+            name=$(grep -oP "versionName '\K[^']+" app/build.gradle)
+            echo "{\"code\": $code, \"name\": \"$name\"}" > update.json
+            git config user.name github-actions
+            git config user.email github-actions@users.noreply.github.com
+            git add -f BeHocTiengAnh.apk update.json
+            git commit -m "Add built APK $name"
+            git push
+          else
+            echo "::warning::Chua co secret BEHOC_KEY, chi build thu"
+            gradle assembleDebug --no-daemon
+          fi

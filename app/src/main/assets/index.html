@@ -12,7 +12,7 @@ h1{font-size:20px;margin:12px}button{font:inherit;border:0;border-radius:16px;pa
 .mic{background:#2fa86b;color:#fff;font-size:18px}nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;padding:6px;gap:4px}
 nav button{flex:1;padding:8px 2px;font-size:13px;box-shadow:none}#msg{min-height:24px;font-size:18px;margin:8px}
 </style></head><body>
-<h1 id="title">Bé Học Tiếng Anh ⭐ <span id="stars">0</span></h1><div class="row" id="tools"></div><div id="voices"></div><main id="main"></main><div id="msg"></div>
+<h1 id="title">Bé Học Tiếng Anh ⭐ <span id="stars">0</span></h1><div class="row" id="tools"></div><div id="voices"></div><div id="update"></div><main id="main"></main><div id="msg"></div>
 <nav id="nav"></nav>
 <script>
 // Mỗi dòng: hình, tiếng Anh, tiếng Việt, câu tiếng Anh, nghĩa câu
@@ -142,7 +142,10 @@ function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function applyVoice(){if(!window.Android)return;Android.setRate(slow?0.55:0.9);LANGS.forEach(([l])=>Android.setVoice(l,picked[l]||''))}
 function tools(){const t=$('tools');t.innerHTML='';
  t.append(btn(slow?'🐢 Đọc chậm: BẬT':'🐢 Đọc chậm: tắt',()=>{slow=!slow;save('slow',slow?'1':'0');applyVoice();tools();quiet();say('I like bananas.')},slow?'on':''),
- btn('👩 Chọn giọng',()=>{if($('voices').innerHTML)$('voices').innerHTML='';else voicePanel()}))}
+ btn('👩 Chọn giọng',()=>{if($('voices').innerHTML)$('voices').innerHTML='';else voicePanel()}),
+ btn('🔄 Cập nhật',()=>{if(!window.Android)return onUpdate('Chỉ có trên app Android');onUpdate('Đang kiểm tra…');Android.checkUpdate()}))}
+window.onUpdate=m=>{const u=$('update');u.innerHTML='';const d=document.createElement('div');d.className='bubble';
+ if(m.startsWith('NEW:')){d.textContent='Có bản mới '+m.slice(4)+' ';d.append(btn('⬇️ Cập nhật ngay',()=>Android.installUpdate(),'mic'))}else d.textContent=m;u.append(d)}
 function voicePanel(){const p=$('voices');p.innerHTML='';
  if(!window.Android){p.textContent='Chọn giọng chỉ có trên app Android';return}
  LANGS.forEach(([l,name,sample])=>{const list=JSON.parse(Android.voices(l)),d=document.createElement('div');d.className='bubble';d.textContent=name+': bấm để nghe thử, chọn giọng nữ bạn thích';

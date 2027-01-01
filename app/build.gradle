@@ -6,8 +6,24 @@ android {
         applicationId 'com.behoc.english'
         minSdk 23
         targetSdk 34
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
+    }
+    def keyFile = System.getenv('KEYSTORE_FILE')
+    signingConfigs {
+        if (keyFile) {
+            app {
+                storeFile file(keyFile)
+                storePassword 'behocapp'
+                keyAlias 'app'
+                keyPassword 'behocapp'
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (keyFile) signingConfig signingConfigs.app
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

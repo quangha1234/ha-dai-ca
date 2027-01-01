@@ -13,6 +13,19 @@ import android.speech.tts.Voice;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.content.pm.PackageInstaller;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -38,6 +51,11 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
         tts = new TextToSpeech(this, status -> ttsReady = status == TextToSpeech.SUCCESS);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(installResult, new IntentFilter(ACTION), Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(installResult, new IntentFilter(ACTION));
+        }
         web.loadUrl("file:///android_asset/index.html");
     }
 
@@ -62,6 +80,16 @@ public class MainActivity extends Activity {
                 tts.setSpeechRate(rate);
                 tts.speak(text, TextToSpeech.QUEUE_ADD, null, "u" + System.nanoTime());
             });
+        }
+
+        @JavascriptInterface
+        public void checkUpdate() {
+            new Thread(MainActivity.this::doCheck).start();
+        }
+
+        @JavascriptInterface
+        public void installUpdate() {
+            runOnUiThread(MainActivity.this::startUpdate);
         }
 
         @JavascriptInterface
@@ -102,6 +130,91 @@ public class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    private static final String BASE =
+            "https://raw.githubusercontent.com/quangha1234/ha-dai-ca/be-hoc-tieng-anh/";
+    private static final String ACTION = "com.behoc.english.INSTALL";
+    private volatile boolean updating;
+
+    private final BroadcastReceiver installResult = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -999);
+            if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (confirm != null) startActivity(confirm);
+            } else if (status != PackageInstaller.STATUS_SUCCESS) {
+                call("onUpdate", "Chưa cập nhật được (mã " + status + "). Bấm lại nhé.");
+            }
+        }
+    };
+
+    private InputStream open(String file) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(BASE + file + "?t=" + System.currentTimeMillis()).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
+        return c.getInputStream();
+    }
+
+    private void report(String message) {
+        runOnUiThread(() -> call("onUpdate", message));
+    }
+
+    private void doCheck() {
+        try (InputStream in = open("update.json")) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            JSONObject info = new JSONObject(out.toString("UTF-8"));
+            int current = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+            if (info.getInt("code") > current) report("NEW:" + info.getString("name"));
+            else report("Bạn đang dùng bản mới nhất");
+        } catch (Exception e) {
+            report("Không kiểm tra được, hãy xem lại mạng");
+        }
+    }
+
+    private void startUpdate() {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            call("onUpdate", "Bật \"Cho phép từ nguồn này\", quay lại rồi bấm Cập nhật");
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        if (updating) return;
+        updating = true;
+        call("onUpdate", "Đang tải bản mới…");
+        new Thread(() -> {
+            try {
+                PackageInstaller installer = getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams params =
+                        new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                params.setAppPackageName(getPackageName());
+                if (Build.VERSION.SDK_INT >= 31) {
+                    params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+                }
+                int id = installer.createSession(params);
+                try (PackageInstaller.Session session = installer.openSession(id)) {
+                    try (InputStream in = open("BeHocTiengAnh.apk");
+                         OutputStream out = session.openWrite("app.apk", 0, -1)) {
+                        byte[] buf = new byte[65536];
+                        for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                        session.fsync(out);
+                    }
+                    int flags = PendingIntent.FLAG_UPDATE_CURRENT
+                            | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+                    PendingIntent done = PendingIntent.getBroadcast(this, id,
+                            new Intent(ACTION).setPackage(getPackageName()), flags);
+                    session.commit(done.getIntentSender());
+                }
+            } catch (Exception e) {
+                report("Tải lỗi, bấm Cập nhật để thử lại");
+            } finally {
+                updating = false;
+            }
+        }).start();
     }
 
     private volatile String enVoice = "";
@@ -184,6 +297,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        unregisterReceiver(installResult);
         if (tts != null) tts.shutdown();
         if (recognizer != null) recognizer.destroy();
         super.onDestroy();
